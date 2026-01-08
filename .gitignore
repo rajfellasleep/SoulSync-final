@@ -1,0 +1,64 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual envs
+env/
+venv/
+.venv/
+ENV/
+.Python
+
+# Package / build
+build/
+dist/
+*.egg-info/
+pip-wheel-metadata/
+
+# Jupyter
+.ipynb_checkpoints
+*.ipynb
+
+# IDEs / editors
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs and databases
+*.log
+*.sqlite3
+*.db
+
+# Test / cache
+.python-version
+.pytest_cache/
+.mypy_cache/
+.cache/
+__pyspark_stubs__/
+
+# Credentials and env files
+.env
+.env.* 
+secrets.json
+credentials.json
+
+# Data / models / large files (do not commit datasets or trained models)
+data/
+yoga_poses/
+processed/
+models/
+saved_model/
+*.h5
+*.pb
+*.tflite
+*.ckpt
+*.ckpt.*
+*.tflite
+*.onnx

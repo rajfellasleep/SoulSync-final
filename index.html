@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SoulSync – Web Frontend</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #111; color: #eee; margin: 0; padding: 0; }
+    .container { max-width: 960px; margin: 0 auto; padding: 20px; }
+    h1 { text-align: center; }
+    .video-wrapper { display: flex; justify-content: center; }
+    video, canvas { border: 2px solid #444; border-radius: 8px; }
+    .status { margin-top: 20px; padding: 15px; background: #222; border-radius: 8px; }
+    .label { font-size: 1.2rem; margin-bottom: 5px; }
+    .cues ul { margin: 5px 0 0 20px; }
+    .no-human { color: #e74c3c; font-weight: bold; }
+    .ok { color: #2ecc71; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>SoulSync – Live Pose Coach (Web)</h1>
+
+    <div class="video-wrapper">
+      <video id="video" width="640" height="480" autoplay playsinline></video>
+      <canvas id="canvas" width="640" height="480" style="display:none;"></canvas>
+    </div>
+
+    <div class="status">
+      <div class="label">
+        Pose: <span id="pose">–</span>
+      </div>
+      <div>
+        Confidence: <span id="conf">–</span>
+      </div>
+      <div id="humanStatus" class="no-human">
+        Waiting for camera…
+      </div>
+      <div class="cues">
+        <strong>Coaching tips:</strong>
+        <ul id="cuesList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const poseSpan = document.getElementById("pose");
+    const confSpan = document.getElementById("conf");
+    const humanStatus = document.getElementById("humanStatus");
+    const cuesList = document.getElementById("cuesList");
+
+    const API_URL = "http://localhost:8000/infer"; // FastAPI endpoint
+
+    // Ask for camera access and show it in <video>
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        video.srcObject = stream;
+        humanStatus.textContent = "Camera started. Analysing…";
+        humanStatus.className = "ok";
+      } catch (err) {
+        console.error("Error accessing camera", err);
+        humanStatus.textContent = "Unable to access camera: " + err.message;
+        humanStatus.className = "no-human";
+      }
+    }
+
+    async function sendFrame() {
+      if (!video.srcObject) return;
+
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.8));
+      if (!blob) return;
+
+      const formData = new FormData();
+      formData.append("file", blob, "frame.jpg");
+
+      try {
+        const resp = await fetch(API_URL, {
+          method: "POST",
+          body: formData
+        });
+        if (!resp.ok) {
+          throw new Error("HTTP " + resp.status);
+        }
+        const data = await resp.json();
+        updateUI(data);
+      } catch (err) {
+        console.error("Error calling API:", err);
+        humanStatus.textContent = "Error contacting backend: " + err.message;
+        humanStatus.className = "no-human";
+      }
+    }
+
+    function updateUI(data) {
+      if (data.no_human) {
+        poseSpan.textContent = "None";
+        confSpan.textContent = "0.00%";
+        humanStatus.textContent = "No human detected";
+        humanStatus.className = "no-human";
+      } else {
+        poseSpan.textContent = data.pose;
+        confSpan.textContent = (data.confidence * 100).toFixed(1) + "%";
+        humanStatus.textContent = "Human detected";
+        humanStatus.className = "ok";
+      }
+
+      cuesList.innerHTML = "";
+      if (Array.isArray(data.cues)) {
+        data.cues.forEach(c => {
+          const li = document.createElement("li");
+          li.textContent = c;
+          cuesList.appendChild(li);
+        });
+      }
+    }
+
+    // Start everything
+    startCamera();
+    // Call API every 1 second (tune as needed)
+    setInterval(sendFrame, 1000);
+  </script>
+</body>
+</html>
